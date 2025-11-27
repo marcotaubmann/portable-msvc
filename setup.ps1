@@ -107,8 +107,12 @@ if (-not $SkipBash) {
     $bashrcPath = Join-Path $env:USERPROFILE ".bashrc"
 
     # Convert script root to Unix-style path for git-bash
-    $scriptRootUnix = $scriptRoot -replace '\\', '/' -replace '^([A-Z]):', { "/$($_.Value[0].ToString().ToLower())" }
-    $msvcShellBash = "$scriptRootUnix/msvc-shell.sh"
+      $scriptRootUnix = $scriptRoot -replace '\\', '/'
+      if ($scriptRootUnix -match '^([A-Z]):') {
+          $driveLetter = $matches[1].ToLower()
+          $scriptRootUnix = $scriptRootUnix -replace '^[A-Z]:', "/$driveLetter"
+      }
+      $msvcShellBash = "$scriptRootUnix/msvc-shell.sh"
 
     # Determine which file to use (.bash_profile or .bashrc)
     $targetBashProfile = $bashProfilePath
