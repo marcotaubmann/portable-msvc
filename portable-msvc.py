@@ -114,6 +114,13 @@ def get_msi_cabs(msi):
 def first(items, cond = lambda x: True):
   return next((item for item in items if cond(item)), None)
 
+def normalize_manifest_path(path):
+  return path.replace("\\", "/").lower()
+
+def find_payload(payloads, relative_path):
+  expected = normalize_manifest_path(relative_path)
+  return first(payloads, lambda p: normalize_manifest_path(p["fileName"]) == expected)
+
 
 ### parse command-line arguments
 
@@ -198,7 +205,8 @@ sdk_ver = args.sdk_version or max(sorted(sdk.keys()))
 
 if msvc_ver in msvc:
   msvc_pid = msvc[msvc_ver]
-  msvc_ver = ".".join(msvc_pid.split(".")[2:6])
+  msvc_parts = msvc_pid.split(".")
+  msvc_ver = ".".join(msvc_parts[2:msvc_parts.index("tools")])
 else:
   sys.exit(f"Unknown MSVC version: f{args.msvc_version}")
 
@@ -301,7 +309,7 @@ with tempfile.TemporaryDirectory(dir=DOWNLOADS) as d:
 
   # download msi files
   for pkg in sorted(sdk_packages):
-    payload = first(sdk_pkg["payloads"], lambda p: p["fileName"] == f"Installers\\{pkg}")
+    payload = find_payload(sdk_pkg["payloads"], f"Installers/{pkg}")
     if payload is None:
       continue
     msi.append(DOWNLOADS / pkg)
@@ -310,7 +318,9 @@ with tempfile.TemporaryDirectory(dir=DOWNLOADS) as d:
 
   # download .cab files
   for pkg in cabs:
-    payload = first(sdk_pkg["payloads"], lambda p: p["fileName"] == f"Installers\\{pkg}")
+    payload = find_payload(sdk_pkg["payloads"], f"Installers/{pkg}")
+    if payload is None:
+      sys.exit(f"Missing Windows SDK payload: {pkg}")
     download_progress(payload["url"], payload["sha256"], pkg)
 
   print("Unpacking msi files...")
